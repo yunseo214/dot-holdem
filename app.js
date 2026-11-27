@@ -1,577 +1,190 @@
-const SUITS = [
-  { key: 'spades', symbol: '♠', color: 'black' },
-  { key: 'hearts', symbol: '♥', color: 'red' },
-  { key: 'diamonds', symbol: '♦', color: 'red' },
-  { key: 'clubs', symbol: '♣', color: 'black' },
-];
-const RANKS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
-const RANK_NAMES = { 11: 'J', 12: 'Q', 13: 'K', 14: 'A' };
-const DIFFICULTIES = {
-  easy: { premiumChance: 0.08, foldChance: 0.48 },
-  medium: { premiumChance: 0.35, foldChance: 0.32 },
-  hard: { premiumChance: 0.72, foldChance: 0.18 },
-  expert: { premiumChance: 0.94, foldChance: 0.07 },
-};
-const HAND_NAMES = [
-  '하이 카드', '원 페어', '투 페어', '트리플', '스트레이트',
-  '플러시', '풀하우스', '포카드', '스트레이트 플러시',
-];
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#ffffff">
+    <title>DOT HOLD'EM — 픽셀 카드룸</title>
+    <link rel="stylesheet" href="styles.css?v=20261025-1">
+  </head>
+  <body>
+    <main class="app">
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="Dot Hold'em 홈">
+          <span class="brand-icon" aria-hidden="true">♠</span>
+          <span>DOT <strong>HOLD'EM</strong><small>PIXEL CARD ROOM</small></span>
+        </a>
+        <button class="tutorial-link" id="tutorial-open" type="button">? 튜토리얼</button>
+        <div class="pixel-dino" aria-label="픽셀 공룡 장식" role="img"></div>
+      </header>
 
-const playerHandElement = document.querySelector('#player-hand');
-const opponentHandElement = document.querySelector('#opponent-hand');
-const communityElement = document.querySelector('#community-cards');
-const potElement = document.querySelector('#pot');
-const playerStackElement = document.querySelector('#player-stack');
-const opponentStackElement = document.querySelector('#opponent-stack');
-const playerHandLabel = document.querySelector('#player-hand-label');
-const opponentStatus = document.querySelector('#opponent-status');
-const gameMessage = document.querySelector('#game-message');
-const roundLabel = document.querySelector('#round-label');
-const streetHint = document.querySelector('#street-hint');
-const toast = document.querySelector('#toast');
-const foldButton = document.querySelector('#fold-button');
-const callButton = document.querySelector('#call-button');
-const raiseButton = document.querySelector('#raise-button');
-const dealButton = document.querySelector('#deal-button');
-const difficultySelect = document.querySelector('#difficulty');
-const tutorialOverlay = document.querySelector('#tutorial-overlay');
-const tutorialOpenButton = document.querySelector('#tutorial-open');
-const tutorialStartButton = document.querySelector('#tutorial-start');
-const celebrationLayer = document.querySelector('#celebration-layer');
-const performanceOverlay = document.querySelector('#performance-overlay');
-const countdownElement = document.querySelector('#show-countdown');
-const straightFlushRank = document.querySelector('#straight-flush-rank');
+      <section class="intro">
+        <div>
+          <p class="eyebrow">NO MONEY · JUST PIXELS</p>
+          <h1>아수라발발타...</h1>
+        </div>
+        <label class="difficulty-wrap" for="difficulty">
+          <span>상대 난이도</span>
+          <select id="difficulty">
+            <option value="easy">하 · 여유롭게</option>
+            <option value="medium" selected>중 · 균형 있게</option>
+            <option value="hard">상 · 강한 핸드 빈도 높음</option>
+            <option value="expert">최상 · 강한 핸드 빈도 매우 높음</option>
+          </select>
+        </label>
+      </section>
 
-function closeTutorial() {
-  tutorialOverlay.hidden = true;
-  updateControls();
-}
+      <section class="table" aria-label="텍사스 홀덤 게임">
+        <div class="table-topline">
+          <span class="table-name"><i></i> PIXEL SALOON <span>TABLE 01</span></span>
+          <span class="round-label" id="round-label">HAND 01 <b>·</b> PREFLOP</span>
+        </div>
 
-function openTutorial() {
-  tutorialOverlay.hidden = false;
-  updateControls();
-  tutorialStartButton.focus();
-}
+        <div class="felt">
+          <div class="felt-stitch" aria-hidden="true"></div>
+          <section class="seat opponent-seat" aria-label="상대방">
+            <div class="avatar opponent-avatar" aria-hidden="true"><span></span></div>
+            <div class="seat-info"><strong>CPU RIVAL</strong><span><b id="opponent-stack">1,000</b> chips</span></div>
+            <div class="hand opponent-hand" id="opponent-hand" aria-label="상대의 카드"></div>
+            <span class="seat-status" id="opponent-status">READY</span>
+          </section>
 
-function activateStraightFlushEasterEgg() {
-    if (!active || performanceOverlay.classList.contains('show')) return;
-    const royalSpades = [
-      { rank: 14, ...SUITS[0] },
-      { rank: 13, ...SUITS[0] },
-      { rank: 12, ...SUITS[0] },
-      { rank: 11, ...SUITS[0] },
-      { rank: 10, ...SUITS[0] },
-    ];
-    const royalRanks = new Set(royalSpades.map(({ rank }) => rank));
-    const deck = shuffle(createDeck().filter((card) => !(card.key === 'spades' && royalRanks.has(card.rank))));
-    opponentCards = [deck.pop(), deck.pop()];
-    playerCards = royalSpades.slice(0, 2);
-    communityCards = [...royalSpades.slice(2), deck.pop(), deck.pop()];
-    stage = 'river';
-    showdownRevealed = false;
-    playerHandLabel.textContent = 'ROYAL FLUSH READY';
-    opponentStatus.textContent = 'THINKING…';
-    streetHint.textContent = '리버 · 공용 카드 5장 공개';
-    gameMessage.textContent = '스페이드 로열 플러시 패를 준비했어요. 체크 또는 레이즈로 승부를 진행하세요.';
-    render();
-    updateControls();
-}
+          <div class="community-zone">
+            <div class="pot-label">POT <strong id="pot">30</strong></div>
+            <div class="community-cards" id="community-cards" aria-label="공용 카드"></div>
+            <div class="street-hint" id="street-hint">홀 카드를 확인하세요</div>
+          </div>
 
-function showLossEffect() {
-    clearCelebrationEffects();
-    const debris = [
-      '<svg viewBox="0 0 48 64" aria-hidden="true"><path d="M17 5h14v8l5 5-3 7 5 7-7 8-3 17H15l-2-17-5-7 5-8-2-8 6-5Z" fill="white" stroke="black" stroke-width="3"/><path d="m17 13 12 3-5 8 9 4-10 8 7 7M13 34l10-5-5 12 8 5" fill="none" stroke="black" stroke-width="2"/><path d="M18 4h12v6H18z" fill="white" stroke="black" stroke-width="2"/></svg>',
-      '<svg viewBox="0 0 60 52" aria-hidden="true"><path d="M29 29c-8-1-12-9-22-8 1 13 7 22 18 24l-3 5h7l2-5c12-2 19-12 20-25-10 0-14 8-22 9Z" fill="white" stroke="black" stroke-width="3"/><path d="M29 29 24 8l6 8 7-12-2 24M29 29l-9 8m9-8 12 8" fill="none" stroke="black" stroke-width="3"/><path d="m8 21 10 5m32-5-10 5M25 46l-5 4m13-4 5 4" fill="none" stroke="black" stroke-width="2"/></svg>',
-      '<svg viewBox="0 0 56 58" aria-hidden="true"><path d="M28 15c-8-8-21-3-22 10-2 14 7 27 19 27 5 0 7-3 11-3 8 0 14-13 13-25-1-12-13-17-21-9Z" fill="white" stroke="black" stroke-width="3"/><path d="M28 15c2-7 1-10-2-13m1 9 9-5" fill="none" stroke="black" stroke-width="3"/><path d="M45 17c7 3 8 10 3 13-4 2-8 0-10-3 1-5 3-8 7-10Z" fill="white" stroke="black" stroke-width="2"/><path d="M11 31h5m24 11h5" stroke="black" stroke-width="2"/></svg>',
-      '<svg viewBox="0 0 56 56" aria-hidden="true"><path d="m10 12 11 3 6-7 8 8 11-3-2 13 6 7-9 6-1 10-13-4-10 5-3-11-9-7 7-8Z" fill="white" stroke="black" stroke-width="3"/><path d="m13 15 10 9 5-16m7 8-3 13 13-8m-23 9 10-3 9 15m-21-7 10-8" fill="none" stroke="black" stroke-width="2"/></svg>',
-    ];
-    ['left', 'right'].forEach((side, sideIndex) => {
-      for (let index = 0; index < 10; index += 1) {
-        const scrap = document.createElement('span');
-        const kind = Math.floor(Math.random() * debris.length);
-        scrap.className = `flying-scrap scrap-${side} debris-${kind}`;
-        scrap.innerHTML = debris[kind];
-        scrap.style.setProperty('--scrap-y', `${12 + Math.random() * 76}%`);
-        scrap.style.setProperty('--scrap-delay', `${Math.random() * 950}ms`);
-        scrap.style.setProperty('--scrap-duration', `${1050 + Math.random() * 1350}ms`);
-        scrap.style.setProperty('--scrap-rotate', `${Math.random() * 720 - 360}deg`);
-        scrap.style.setProperty('--scrap-drift', `${Math.random() * 180 - 90}px`);
-        const direction = side === 'left' ? 1 : -1;
-        scrap.style.setProperty('--scrap-distance', `${direction * (28 + Math.random() * 39)}vw`);
-        celebrationLayer.append(scrap);
-      }
-    });
-    effectTimer = window.setTimeout(() => celebrationLayer.replaceChildren(), 3500);
-}
+          <section class="seat player-seat" aria-label="내 패">
+            <div class="player-meta">
+              <div class="avatar player-avatar" aria-hidden="true"><span>YOU</span></div>
+              <div class="seat-info"><strong>PLAYER 01</strong><span><b id="player-stack">1,000</b> chips</span></div>
+              <span class="dealer-button">D</span>
+            </div>
+            <div class="hand player-hand" id="player-hand" aria-label="내 카드"></div>
+            <div class="player-hand-label" id="player-hand-label">GOOD LUCK!</div>
+          </section>
+          <div class="toast" id="toast" role="status" aria-live="polite"></div>
+        </div>
 
-function showFireworks() {
-    clearCelebrationEffects();
-    [[15, 35], [82, 29], [28, 70], [72, 66], [50, 23]].forEach(([left, top], burstIndex) => {
-      const burst = document.createElement('span');
-      burst.className = 'firework-burst';
-      burst.style.setProperty('--burst-x', `${left}%`);
-      burst.style.setProperty('--burst-y', `${top}%`);
-      burst.style.setProperty('--burst-delay', `${burstIndex * 120}ms`);
-      for (let ray = 0; ray < 12; ray += 1) {
-        const spark = document.createElement('i');
-        spark.style.setProperty('--ray', `${ray * 30}deg`);
-        burst.append(spark);
-      }
-      celebrationLayer.append(burst);
-    });
-    effectTimer = window.setTimeout(() => celebrationLayer.replaceChildren(), 2100);
-}
+        <div class="controls">
+          <div class="game-message" id="game-message" aria-live="polite">카드를 나눠주는 중…</div>
+          <div class="action-buttons">
+            <button class="action-button fold-button" id="fold-button" type="button">폴드</button>
+            <button class="action-button call-button" id="call-button" type="button">체크</button>
+            <button class="action-button raise-button" id="raise-button" type="button">레이즈 +40</button>
+            <button class="action-button deal-button" id="deal-button" type="button" hidden>다음 판</button>
+          </div>
+        </div>
+      </section>
 
-function showStraightFlushPerformance() {
-    clearCelebrationEffects();
-    window.clearTimeout(performanceTimer);
-    window.clearInterval(countdownTimer);
-    performanceOverlay.hidden = false;
-    performanceOverlay.classList.remove('show');
-    void performanceOverlay.offsetWidth;
-    performanceOverlay.classList.add('show');
-    const endAt = Date.now() + 10000;
-    const updateCountdown = () => {
-      countdownElement.textContent = String(Math.max(0, Math.ceil((endAt - Date.now()) / 1000)));
-    };
-    updateCountdown();
-    countdownTimer = window.setInterval(updateCountdown, 250);
-    performanceTimer = window.setTimeout(() => {
-      endPerformance();
-    }, 10000);
-}
-
-function endPerformance() {
-  window.clearTimeout(performanceTimer);
-  window.clearInterval(countdownTimer);
-  performanceOverlay.classList.remove('show');
-  performanceOverlay.hidden = true;
-  celebrationLayer.replaceChildren();
-}
-
-function clearCelebrationEffects() {
-    window.clearTimeout(effectTimer);
-    celebrationLayer.replaceChildren();
-    window.clearTimeout(performanceTimer);
-    window.clearInterval(countdownTimer);
-    performanceOverlay.classList.remove('show');
-    performanceOverlay.hidden = true;
-}
-
-let playerStack = 1000;
-let opponentStack = 1000;
-let pot = 0;
-let handNumber = 0;
-let stage = 'done';
-let playerCards = [];
-let opponentCards = [];
-let communityCards = [];
-let playerStreetBet = 0;
-let opponentStreetBet = 0;
-let active = false;
-let firstActionPending = true;
-let showdownRevealed = false;
-let performanceTimer;
-let countdownTimer;
-let effectTimer;
-
-function createDeck() {
-  return SUITS.flatMap((suit) => RANKS.map((rank) => ({ rank, ...suit })));
-}
-
-function shuffle(deck) {
-  for (let i = deck.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [deck[i], deck[j]] = [deck[j], deck[i]];
-  }
-  return deck;
-}
-
-function rankLabel(rank) {
-  return RANK_NAMES[rank] || String(rank);
-}
-
-function preflopScore(cards) {
-  const [first, second] = cards;
-  const high = Math.max(first.rank, second.rank);
-  const low = Math.min(first.rank, second.rank);
-  const pairBonus = first.rank === second.rank ? 12 + high * 1.3 : 0;
-  const suitedBonus = first.key === second.key ? 3 : 0;
-  const connectorBonus = high - low === 1 ? 2.5 : high - low === 2 ? 1 : 0;
-  const aceBonus = high === 14 ? 2 : 0;
-  return pairBonus + suitedBonus + connectorBonus + aceBonus + high + low * 0.45;
-}
-
-function dealAiHand(deck) {
-  const { premiumChance } = DIFFICULTIES[difficultySelect.value];
-  const combinations = [];
-  for (let first = 0; first < deck.length; first += 1) {
-    for (let second = first + 1; second < deck.length; second += 1) {
-      combinations.push([deck[first], deck[second]]);
-    }
-  }
-  const premium = combinations.filter((cards) => preflopScore(cards) >= 23);
-  let chosen;
-  if (Math.random() < premiumChance) {
-    chosen = premium[Math.floor(Math.random() * premium.length)];
-  } else {
-    chosen = combinations[Math.floor(Math.random() * combinations.length)];
-  }
-  const selected = new Set(chosen);
-  const remainder = deck.filter((card) => !selected.has(card));
-  return { hand: chosen, deck: remainder };
-}
-
-function startHand() {
-  clearCelebrationEffects();
-  if (playerStack <= 0 || opponentStack <= 0) {
-    playerStack = 1000;
-    opponentStack = 1000;
-    handNumber = 0;
-  }
-  handNumber += 1;
-  let deck = shuffle(createDeck());
-  const aiDeal = dealAiHand(deck);
-  opponentCards = aiDeal.hand;
-  deck = aiDeal.deck;
-  playerCards = [deck.pop(), deck.pop()];
-  communityCards = [deck.pop(), deck.pop(), deck.pop(), deck.pop(), deck.pop()];
-  pot = 0;
-  playerStreetBet = 0;
-  opponentStreetBet = 0;
-  showdownRevealed = false;
-  stage = 'preflop';
-  active = true;
-  postBlind('player', 10);
-  postBlind('opponent', 20);
-  playerHandLabel.textContent = 'GOOD LUCK!';
-  opponentStatus.textContent = 'THINKING…';
-  gameMessage.textContent = '홀 카드를 확인하세요. 콜, 레이즈 또는 폴드를 선택하세요.';
-  streetHint.textContent = '프리플랍 · 홀 카드 2장';
-  dealButton.hidden = true;
-  foldButton.hidden = false;
-  callButton.hidden = false;
-  raiseButton.hidden = false;
-  render();
-  updateControls();
-}
-
-function postBlind(who, amount) {
-  const isPlayer = who === 'player';
-  const stack = isPlayer ? playerStack : opponentStack;
-  const paid = Math.min(stack, amount);
-  if (isPlayer) {
-    playerStack -= paid;
-    playerStreetBet = paid;
-  } else {
-    opponentStack -= paid;
-    opponentStreetBet = paid;
-  }
-  pot += paid;
-}
-
-function render() {
-  playerStackElement.textContent = playerStack.toLocaleString();
-  opponentStackElement.textContent = opponentStack.toLocaleString();
-  potElement.textContent = pot.toLocaleString();
-  roundLabel.innerHTML = `HAND ${String(handNumber).padStart(2, '0')} <b>·</b> ${stage.toUpperCase()}`;
-  renderCards(playerHandElement, playerCards, true);
-  renderCards(opponentHandElement, opponentCards, showdownRevealed);
-  renderCommunity();
-}
-
-function renderCards(container, cards, reveal) {
-  container.replaceChildren();
-  if (!reveal) {
-    for (let index = 0; index < 2; index += 1) {
-      const card = document.createElement('div');
-      card.className = 'card back';
-      card.innerHTML = '<span>?</span>';
-      container.append(card);
-    }
-    return;
-  }
-  cards.forEach((card) => container.append(makeCard(card)));
-}
-
-function renderCommunity() {
-  communityElement.replaceChildren();
-  const revealed = stage === 'preflop'
-    ? []
-    : stage === 'done'
-      ? (showdownRevealed ? communityCards : [])
-      : communityCards.slice(0, stage === 'flop' ? 3 : stage === 'turn' ? 4 : 5);
-  for (let index = 0; index < 5; index += 1) {
-    const card = revealed[index];
-    if (card) {
-      communityElement.append(makeCard(card));
-    } else {
-      const empty = document.createElement('div');
-      empty.className = 'card empty';
-      communityElement.append(empty);
-    }
-  }
-}
-
-function makeCard(card) {
-  const element = document.createElement('div');
-  element.className = `card ${card.color}`;
-  element.setAttribute('aria-label', `${rankLabel(card.rank)} ${card.symbol}`);
-  element.innerHTML = `<span class="card-rank">${rankLabel(card.rank)}</span><span class="card-suit">${card.symbol}</span><span class="card-corner">${rankLabel(card.rank)}</span>`;
-  return element;
-}
-
-function toCall() {
-  return Math.max(0, opponentStreetBet - playerStreetBet);
-}
-
-function updateControls() {
-  const callAmount = toCall();
-  callButton.textContent = callAmount > 0 ? `콜 ${callAmount}` : '체크';
-  raiseButton.textContent = `레이즈 +40`;
-  callButton.disabled = !active || (callAmount > 0 && playerStack === 0);
-  const tutorialOpen = !tutorialOverlay.hidden;
-  const raiseLocked = tutorialOpen || firstActionPending;
-  raiseButton.disabled = !active || playerStack <= callAmount || raiseLocked;
-  raiseButton.classList.toggle('is-locked', raiseLocked && active && playerStack > callAmount);
-  if (raiseButton.classList.contains('is-locked')) {
-    raiseButton.setAttribute('aria-label', firstActionPending
-      ? '잠김: 먼저 체크 또는 콜을 선택하세요'
-      : '잠김: 튜토리얼을 닫으면 레이즈 가능');
-  } else {
-    raiseButton.removeAttribute('aria-label');
-  }
-  foldButton.disabled = !active;
-}
-
-function handleCall() {
-  if (!active) return;
-  firstActionPending = false;
-  const amount = Math.min(toCall(), playerStack);
-  playerStack -= amount;
-  playerStreetBet += amount;
-  pot += amount;
-  if (amount > 0) {
-    gameMessage.textContent = `콜 ${amount}. 다음 카드로 이동합니다.`;
-    opponentStatus.textContent = 'CALL';
-  } else {
-    gameMessage.textContent = '체크. 상대도 체크합니다.';
-    opponentStatus.textContent = 'CHECK';
-  }
-  advanceStreet();
-}
-
-function handleRaise() {
-  if (!active) return;
-  const callAmount = toCall();
-  const targetBet = opponentStreetBet + 40;
-  const amount = Math.min(targetBet - playerStreetBet, playerStack);
-  if (amount <= callAmount) return;
-  firstActionPending = false;
-  playerStack -= amount;
-  playerStreetBet += amount;
-  pot += amount;
-  const strength = evaluateBest([...opponentCards, ...visibleCommunity()]).score[0];
-  const { foldChance } = DIFFICULTIES[difficultySelect.value];
-  const strengthModifier = Math.max(0, strength - 1) * 0.12;
-  const folds = strength < 2 && Math.random() < foldChance - strengthModifier;
-  if (folds) {
-    opponentStatus.textContent = 'FOLDED';
-    gameMessage.textContent = '상대가 폴드했습니다. 팟을 가져갑니다!';
-    const playerHasStraightFlush = evaluateBest([...playerCards, ...visibleCommunity()]).score[0] === 8;
-    finishHand('player', '상대 폴드', playerHasStraightFlush);
-    return;
-  }
-  const aiCall = Math.min(Math.max(0, playerStreetBet - opponentStreetBet), opponentStack);
-  opponentStack -= aiCall;
-  opponentStreetBet += aiCall;
-  pot += aiCall;
-  opponentStatus.textContent = 'CALL';
-  gameMessage.textContent = `상대가 ${aiCall} 칩을 콜했습니다.`;
-  advanceStreet();
-}
-
-function handleFold() {
-  if (!active) return;
-  firstActionPending = false;
-  opponentStatus.textContent = 'WINS';
-  gameMessage.textContent = '폴드했습니다. 다음 판에서 다시 도전하세요.';
-  finishHand('opponent', '플레이어 폴드');
-}
-
-function visibleCommunity() {
-  if (stage === 'preflop') return [];
-  if (stage === 'flop') return communityCards.slice(0, 3);
-  if (stage === 'turn') return communityCards.slice(0, 4);
-  return communityCards.slice(0, 5);
-}
-
-function advanceStreet() {
-  if (playerStack === 0 || opponentStack === 0) {
-    stage = 'river';
-    showdown();
-    return;
-  }
-  if (stage === 'preflop') stage = 'flop';
-  else if (stage === 'flop') stage = 'turn';
-  else if (stage === 'turn') stage = 'river';
-  else {
-    showdown();
-    return;
-  }
-  playerStreetBet = 0;
-  opponentStreetBet = 0;
-  const hints = {
-    flop: '플랍 · 공용 카드 3장 공개',
-    turn: '턴 · 네 번째 공용 카드',
-    river: '리버 · 마지막 공용 카드',
-  };
-  streetHint.textContent = hints[stage];
-  opponentStatus.textContent = 'CHECK';
-  gameMessage.textContent = `${hints[stage]} · 체크, 레이즈 또는 폴드를 선택하세요.`;
-  render();
-  updateControls();
-}
-
-function showdown() {
-  const playerResult = evaluateBest([...playerCards, ...communityCards]);
-  const opponentResult = evaluateBest([...opponentCards, ...communityCards]);
-  const comparison = compareScores(playerResult.score, opponentResult.score);
-  showdownRevealed = true;
-  render();
-  playerHandLabel.textContent = HAND_NAMES[playerResult.score[0]];
-  opponentStatus.textContent = HAND_NAMES[opponentResult.score[0]].toUpperCase();
-  streetHint.textContent = `${HAND_NAMES[playerResult.score[0]]} vs ${HAND_NAMES[opponentResult.score[0]]}`;
-  if (comparison > 0) {
-    gameMessage.textContent = `승리! ${HAND_NAMES[playerResult.score[0]]} · 팟 ${pot} 칩 획득`;
-    finishHand('player', '승리!', playerResult.score[0] === 8);
-  } else if (comparison < 0) {
-    gameMessage.textContent = `상대 승리 · ${HAND_NAMES[opponentResult.score[0]]}`;
-    finishHand('opponent', '상대 승리');
-  } else {
-    const split = Math.floor(pot / 2);
-    playerStack += split;
-    opponentStack += pot - split;
-    pot = 0;
-    completeHand('무승부 · 팟 분할');
-    if (playerResult.score[0] === 8) showStraightFlushPerformance();
-  }
-}
-
-function finishHand(winner, announcement, isStraightFlush = false) {
-  if (winner === 'player') playerStack += pot;
-  else opponentStack += pot;
-  pot = 0;
-  completeHand(announcement);
-  if (winner === 'player') {
-    if (isStraightFlush) showStraightFlushPerformance();
-    else showFireworks();
-  } else {
-    showLossEffect();
-  }
-}
-
-function completeHand(announcement) {
-  active = false;
-  stage = 'done';
-  render();
-  foldButton.hidden = true;
-  callButton.hidden = true;
-  raiseButton.hidden = true;
-  dealButton.hidden = false;
-  if (playerStack === 0 || opponentStack === 0) {
-    dealButton.textContent = '새 매치';
-    gameMessage.textContent = playerStack === 0 ? '칩을 모두 잃었습니다. 새 매치를 시작해보세요.' : '상대의 칩이 바닥났습니다! 새 매치를 시작하세요.';
-  } else {
-    dealButton.textContent = '다음 판';
-  }
-  showToast(announcement);
-}
-
-function showToast(text) {
-  toast.textContent = text;
-  toast.classList.remove('show');
-  void toast.offsetWidth;
-  toast.classList.add('show');
-}
-
-function evaluateBest(cards) {
-  let best = null;
-  for (let a = 0; a < cards.length - 4; a += 1) {
-    for (let b = a + 1; b < cards.length - 3; b += 1) {
-      for (let c = b + 1; c < cards.length - 2; c += 1) {
-        for (let d = c + 1; d < cards.length - 1; d += 1) {
-          for (let e = d + 1; e < cards.length; e += 1) {
-            const score = evaluateFive([cards[a], cards[b], cards[c], cards[d], cards[e]]);
-            if (!best || compareScores(score, best) > 0) best = score;
-          }
-        }
-      }
-    }
-  }
-  return { score: best };
-}
-
-function evaluateFive(cards) {
-  const counts = new Map();
-  cards.forEach(({ rank }) => counts.set(rank, (counts.get(rank) || 0) + 1));
-  const groups = [...counts].sort((first, second) => second[1] - first[1] || second[0] - first[0]);
-  const unique = [...counts.keys()].sort((a, b) => b - a);
-  const flush = cards.every((card) => card.key === cards[0].key);
-  let straightHigh = 0;
-  if (unique.length === 5) {
-    if (unique[0] - unique[4] === 4) straightHigh = unique[0];
-    else if (unique.join(',') === '14,5,4,3,2') straightHigh = 5;
-  }
-  if (flush && straightHigh) return [8, straightHigh];
-  if (groups[0][1] === 4) return [7, groups[0][0], groups[1][0]];
-  if (groups[0][1] === 3 && groups[1][1] === 2) return [6, groups[0][0], groups[1][0]];
-  if (flush) return [5, ...unique];
-  if (straightHigh) return [4, straightHigh];
-  if (groups[0][1] === 3) return [3, groups[0][0], ...groups.slice(1).map(([rank]) => rank).sort((a, b) => b - a)];
-  if (groups[0][1] === 2 && groups[1][1] === 2) {
-    const pairs = groups.slice(0, 2).map(([rank]) => rank).sort((a, b) => b - a);
-    return [2, ...pairs, groups[2][0]];
-  }
-  if (groups[0][1] === 2) return [1, groups[0][0], ...groups.slice(1).map(([rank]) => rank).sort((a, b) => b - a)];
-  return [0, ...unique];
-}
-
-function compareScores(first, second) {
-  for (let index = 0; index < Math.max(first.length, second.length); index += 1) {
-    const difference = (first[index] || 0) - (second[index] || 0);
-    if (difference !== 0) return difference;
-  }
-  return 0;
-}
-
-callButton.addEventListener('click', handleCall);
-raiseButton.addEventListener('click', handleRaise);
-foldButton.addEventListener('click', handleFold);
-dealButton.addEventListener('click', startHand);
-straightFlushRank.addEventListener('contextmenu', (event) => {
-  event.preventDefault();
-  activateStraightFlushEasterEgg();
-});
-straightFlushRank.addEventListener('auxclick', (event) => {
-  if (event.button !== 1) return;
-  event.preventDefault();
-  activateStraightFlushEasterEgg();
-});
-straightFlushRank.addEventListener('pointerup', (event) => {
-  if (event.pointerType !== 'touch') return;
-  event.preventDefault();
-  activateStraightFlushEasterEgg();
-});
-performanceOverlay.addEventListener('click', endPerformance);
-tutorialOpenButton.addEventListener('click', openTutorial);
-tutorialStartButton.addEventListener('click', closeTutorial);
-tutorialOverlay.addEventListener('click', (event) => {
-  if (event.target === tutorialOverlay) closeTutorial();
-});
-document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && !tutorialOverlay.hidden) closeTutorial();
-});
-
-startHand();
-tutorialStartButton.focus();
+      <footer class="bottom">
+        <div class="ranking">
+          <span class="ranking-title">HAND RANK</span>
+          <span>하이 카드</span><i></i><span>원 페어</span><i></i><span>투 페어</span><i></i><span>트리플</span><i></i><span>스트레이트</span><i></i><span>플러시</span><i></i><span>풀하우스</span><i></i><span>포카드</span><i></i>
+          <button class="rank-easter-egg" id="straight-flush-rank" type="button" title="데스크톱: 우클릭 · 모바일: 한 번 탭하면 비밀 패를 준비합니다">스트레이트 플러시</button>
+        </div>
+        <p>이 페이지는 오락용 포커 시뮬레이션입니다. 칩은 가상 점수이며 실제 돈이나 현금 가치를 갖지 않습니다.</p>
+      </footer>
+    </main>
+    <div class="celebration-layer" id="celebration-layer" aria-hidden="true"></div>
+    <div class="performance-overlay" id="performance-overlay" role="dialog" aria-modal="true" aria-label="스트레이트 플러시 축하 공연" hidden>
+      <div class="performance-scene">
+        <div class="performance-lights" aria-hidden="true"></div>
+        <div class="performance-title"><span>♠ PIXEL DANCE SHOW ♠</span><strong>STRAIGHT FLUSH!</strong><small>당신을 위한 축하 무대</small></div>
+        <div class="performance-cheer" aria-hidden="true">정말 멋진 패야! 오늘의 주인공은 너야!</div>
+        <div class="performance-stage" aria-hidden="true">
+          <div class="spotlight spotlight-left"></div><div class="spotlight spotlight-right"></div>
+          <div class="disco-ball"><span></span></div>
+          <div class="pixel-performer performer-left mascot-bunny" aria-label="춤추는 토끼">
+            <svg viewBox="0 0 96 128" role="img">
+              <path class="ear ear-left" d="M30 37 20 4 39 29M64 37 76 4 57 29" />
+              <path class="ear-inner" d="m27 26-3-13 8 11m34 2 5-13-9 12" />
+              <path class="head" d="M19 39 26 27 38 23 58 23 70 29 77 42 76 63 68 74 57 79 38 79 26 74 19 62Z" />
+              <path class="face-mark" d="M33 51h5m20 0h5M43 59h10m-5 0v4" />
+              <path class="body" d="M31 80 41 75h16l10 5 8 18-10 5-4-8 4 24H33l4-24-5 8-10-5Z" />
+              <path class="arm" d="m30 84-15 5-7-11m57 6 15-8 7 11" />
+              <path class="foot" d="M33 113h15v10H27v-5m21-5h15v10H49v-5" />
+              <path class="bow" d="m49 77-10-6-1 10 10 3 10-3-1-10Z" />
+              <path class="sparkle" d="M7 44v-8m-4 4h8m71 41v-8m-4 4h8" />
+            </svg>
+          </div>
+          <div class="pixel-performer performer-center mascot-bear" aria-label="춤추는 곰">
+            <svg viewBox="0 0 112 132" role="img">
+              <path class="ear" d="M25 28a12 12 0 1 1 24 0m14 0a12 12 0 1 1 24 0" />
+              <path class="ear-inner" d="M31 27a6 6 0 1 1 12 0m26 0a6 6 0 1 1 12 0" />
+              <path class="head" d="M22 39 31 29h50l9 10 5 17-5 18-13 10H35L22 74l-5-18Z" />
+              <path class="face-mark" d="M37 53h5m28 0h5m-26 9 7-4 7 4-7 7Z" />
+              <path class="body" d="M34 82 46 77h20l12 5 9 29-12 4-7-16v24H43v-24l-7 16-12-4Z" />
+              <path class="arm" d="m34 87-17 7-7-11m68 4 17 7 7-11" />
+              <path class="foot" d="M43 116h16v10H35v-5m24-5h16v10H59v-5" />
+              <path class="bow" d="m55 80-9-6-3 8 12 5 12-5-3-8Z" />
+              <path class="sparkle" d="M8 50v-9m-4 5h9m87 30v-9m-4 5h9" />
+            </svg>
+          </div>
+          <div class="pixel-performer performer-right mascot-cat" aria-label="춤추는 고양이">
+            <svg viewBox="0 0 100 128" role="img">
+              <path class="ear" d="m20 39 3-30 25 19m8 0L81 9l2 30" />
+              <path class="ear-inner" d="m29 25 1-10 11 9m20 0 11-9 1 10" />
+              <path class="head" d="M18 40 27 29 40 26h20l13 3 9 11v23L73 75l-13 6H40l-13-6-9-12Z" />
+              <path class="face-mark" d="M32 51h5m27 0h5m-29 10 9 3m12-3-9 3m-5 2h5" />
+              <path class="body" d="M33 82 43 77h16l10 5 7 17-10 5-5-8 5 25H34l5-25-5 8-10-5Z" />
+              <path class="arm" d="m32 85-16 8-8-8m62 0 16 8 8-8" />
+              <path class="foot" d="M34 114h15v10H27v-5m22-5h15v10H49v-5" />
+              <path class="bow" d="m50 78-9-8-2 10 11 5 11-5-2-10Z" />
+              <path class="sparkle" d="M7 39v-8m-4 4h8m75 42v-8m-4 4h8" />
+            </svg>
+          </div>
+          <div class="stage-floor"></div>
+        </div>
+        <div class="performance-bottom"><span>♠ STRAIGHT FLUSH ♠</span><span>SHOW ENDS IN <b id="show-countdown">10</b>s</span></div>
+        <div class="performance-skip-hint">화면을 클릭하면 공연을 건너뛸 수 있어요</div>
+      </div>
+    </div>
+    <div class="tutorial-overlay" id="tutorial-overlay">
+      <section class="tutorial-dialog" role="dialog" aria-modal="true" aria-labelledby="tutorial-title" aria-describedby="tutorial-intro">
+        <div class="tutorial-heading">
+          <div>
+            <p class="eyebrow">QUICK START · TEXAS HOLD'EM</p>
+            <h2 id="tutorial-title">처음이라면, 여기부터!</h2>
+          </div>
+          <span class="tutorial-mark" aria-hidden="true">♠</span>
+        </div>
+        <p class="tutorial-intro" id="tutorial-intro">홀덤은 내 카드와 테이블의 공용 카드로 가장 강한 5장 조합을 만드는 게임이에요.</p>
+        <div class="tutorial-grid">
+          <article class="tutorial-card">
+            <div class="tutorial-illustration card-illustration" aria-hidden="true">
+              <span class="mini-card"><b>A</b><i>♠</i></span><span class="mini-card"><b>K</b><i>♥</i></span>
+              <span class="diagram-plus">+</span>
+              <span class="mini-board"><i>♣</i><i>♦</i><i>♠</i><i>♥</i><i>♣</i></span>
+            </div>
+            <div class="tutorial-copy"><span class="tutorial-number">01</span><h3>카드와 승리 조건</h3><p>각자 홀 카드 2장을 받고, 공용 카드 5장이 차례로 공개돼요. 내 카드와 공용 카드로 가장 좋은 5장 패를 만들면 이겨요.</p></div>
+          </article>
+          <article class="tutorial-card">
+            <div class="tutorial-illustration action-illustration" aria-hidden="true">
+              <span>폴드</span><span>체크 / 콜</span><span>레이즈</span>
+            </div>
+            <div class="tutorial-copy"><span class="tutorial-number">02</span><h3>내 행동 고르기</h3><p><b>체크</b>는 추가 베팅 없이 넘기기, <b>콜</b>은 상대 베팅 맞추기, <b>레이즈</b>는 베팅 올리기, <b>폴드</b>는 이번 판 포기예요.</p></div>
+          </article>
+          <article class="tutorial-card">
+            <div class="tutorial-illustration pot-illustration" aria-hidden="true">
+              <span class="mini-pot">POT <b>30</b></span><span class="mini-chips"><i></i><i></i><i></i></span><span class="mini-stack">내 칩 <b>1,000</b></span>
+            </div>
+            <div class="tutorial-copy"><span class="tutorial-number">03</span><h3>화면 읽기</h3><p><b>POT</b>은 이번 판에 모인 칩, <b>chips</b>는 각자의 보유 칩이에요. 가운데 카드가 공용 카드, 내 앞의 두 장이 내 카드예요.</p></div>
+          </article>
+          <article class="tutorial-card">
+            <div class="tutorial-illustration rounds-illustration" aria-hidden="true">
+              <span>홀 카드</span><i>→</i><span>플랍<br><b>3장</b></span><i>→</i><span>턴<br><b>4장</b></span><i>→</i><span>리버<br><b>5장</b></span>
+            </div>
+            <div class="tutorial-copy"><span class="tutorial-number">04</span><h3>라운드와 난이도</h3><p><b>HAND</b>는 판 번호, <b>PREFLOP / FLOP / TURN / RIVER</b>는 진행 단계예요. 난이도가 높을수록 상대가 강한 시작 패를 받을 확률이 높아요.</p></div>
+          </article>
+        </div>
+        <p class="tutorial-note">칩은 가상 점수이며 실제 돈이나 현금 가치는 없습니다.</p>
+        <div class="tutorial-actions">
+          <button class="tutorial-start" id="tutorial-start" type="button">알겠어요, 게임 시작</button>
+        </div>
+      </section>
+    </div>
+    <script src="app.js?v=20261025-1"></script>
+  </body>
+</html>
